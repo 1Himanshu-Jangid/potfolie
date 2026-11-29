@@ -205,7 +205,6 @@ document.addEventListener('DOMContentLoaded', () => {
           stars[i].update(simTime);
           stars[i].draw();
         }
-        }
 
         // Shooting star delta-time scaling
         if (shootingStar.active) {
