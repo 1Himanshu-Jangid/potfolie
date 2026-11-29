@@ -24,7 +24,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=57.0" />
+  <link rel="stylesheet" href="styles.css?v=58.0" />
 </head>
 <body class="selection:bg-blue-500 selection:text-white">
   <!-- =========================================================================
@@ -39,14 +39,14 @@
     </div>
   </div>
   <script>
-    // Fail-safe preloader guard: automatically dismiss after 600ms under any circumstance
+    // Fail-safe preloader guard: automatically dismiss after 400ms under any circumstance
     setTimeout(function() {
       var c = document.getElementById('top-loader-curtain');
       if (c && !c.classList.contains('loader-hidden')) {
         c.classList.add('loader-hidden');
         setTimeout(function() { if (c && c.parentNode) c.remove(); }, 350);
       }
-    }, 600);
+    }, 400);
   </script>
 
   <!-- =========================================================================
@@ -555,9 +555,9 @@
       <!-- Minimalist 2D Architectural City Skyline Layer (Clean Vector Landmarks, Zero Cars) -->
       <div class="city-skyline-layer">
         <!-- Desktop & Tablet Skyline (>= 640px) -->
-        <img src="city-skyline-2d.svg?v=57.0" alt="2D Modern Architectural Glass Skyline" class="city-skyline-img hidden sm:block" />
+        <img src="city-skyline-2d.svg?v=58.0" alt="2D Modern Architectural Glass Skyline" class="city-skyline-img hidden sm:block" />
         <!-- Mobile Skyline (< 640px) -->
-        <img src="city-skyline-mobile.svg?v=57.0" alt="2D Modern Architectural Glass Skyline" class="city-skyline-img block sm:hidden" />
+        <img src="city-skyline-mobile.svg?v=58.0" alt="2D Modern Architectural Glass Skyline" class="city-skyline-img block sm:hidden" />
       </div>
 
       <!-- Earth Container -->
@@ -732,7 +732,7 @@
 
   </div>
 
-  <script src="script.js?v=57.0"></script>
+  <script src="script.js?v=58.0"></script>
   <script>
     lucide.createIcons();
   </script>
