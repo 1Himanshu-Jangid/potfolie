@@ -7,23 +7,26 @@
 document.addEventListener('DOMContentLoaded', () => {
 
   // =========================================================================
-  // 0. DEVICE DETECTION
+  // 0. DEVICE DETECTION & SHARED VIEWPORT STATE
   // =========================================================================
   const isMobile = window.innerWidth < 768;
+  let viewportW = window.innerWidth;
+  let viewportH = window.innerHeight;
+  let currentScrollY = window.scrollY || window.pageYOffset || 0;
 
   // =========================================================================
-  // 1. DYNAMIC STARFIELD & METEOR ENGINE (Mobile & Desktop)
-  //    - Stars continuously drift through deep space with sinusoidal twinkling
-  //    - Shooting stars (meteors) streak across the sky periodically
-  //    - 60/120fps hardware-accelerated canvas loop
+  // 1. DYNAMIC STARFIELD & METEOR ENGINE (Sticky 100vh Viewport Canvas)
+  //    - Sticky 100vh backing buffer (~3x less GPU fill than full-track canvas)
+  //    - Viewport culling + zero per-frame string GC allocations
+  //    - True rAF pause when scrolled past Stratosphere (0% idle CPU/GPU)
   // =========================================================================
   const canvas = document.getElementById('stars-canvas');
+  const starsLayer = document.getElementById('stars-layer');
   if (canvas) {
     const ctx = canvas.getContext('2d');
-    
     const spaceEl = document.getElementById('space');
     const skitEl = document.getElementById('skit');
-    
+
     function getCombinedUpperAtmosphereHeight() {
       if (spaceEl && skitEl) {
         return Math.max(spaceEl.offsetHeight + skitEl.offsetHeight, Math.round(window.innerHeight * 2));
@@ -31,40 +34,45 @@ document.addEventListener('DOMContentLoaded', () => {
       return Math.round(window.innerHeight * 2.5);
     }
 
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = getCombinedUpperAtmosphereHeight());
-    canvas.style.height = height + 'px';
+    let worldHeight = getCombinedUpperAtmosphereHeight();
+    if (starsLayer) {
+      starsLayer.style.height = worldHeight + 'px';
+    }
 
-    // Balanced star density for optimal 60/120fps
-    const starCount = isMobile ? 40 : Math.min(130, Math.floor((width * height) / 7500));
+    let width = (canvas.width = viewportW);
+    let viewHeight = (canvas.height = viewportH);
+    const TWO_PI = Math.PI * 2;
+
+    // Balanced star density for silky 60/120fps
+    const starCount = isMobile ? 42 : Math.min(130, Math.floor((width * worldHeight) / 7500));
     const stars = [];
 
     class Star {
       constructor() {
         this.originX = Math.random() * width;
-        this.originY = Math.random() * (height * 0.95);
+        this.originY = Math.random() * (worldHeight * 0.95);
         this.x = this.originX;
         this.y = this.originY;
         this.radius = Math.random() * 1.3 + 0.45;
         this.baseAlpha = Math.random() * 0.65 + 0.35;
         this.alpha = this.baseAlpha;
         this.twinkleSpeed = Math.random() * 0.02 + 0.008;
-        this.twinkleOffset = Math.random() * Math.PI * 2;
+        this.twinkleOffset = Math.random() * TWO_PI;
 
-        // Subtle micro-motion around its own place (NO falling like snow)
+        // Subtle micro-motion around its own coordinate (hovering like real stars)
         this.swayRadiusX = Math.random() * 4.0 + 1.5;
         this.swayRadiusY = Math.random() * 3.5 + 1.2;
         this.swaySpeedX = Math.random() * 0.014 + 0.005;
         this.swaySpeedY = Math.random() * 0.014 + 0.005;
-        this.phaseX = Math.random() * Math.PI * 2;
-        this.phaseY = Math.random() * Math.PI * 2;
+        this.phaseX = Math.random() * TWO_PI;
+        this.phaseY = Math.random() * TWO_PI;
 
         this.calcAltitudeFade();
       }
 
       calcAltitudeFade() {
-        const fadeStart = height * 0.45;
-        const fadeEnd = height * 0.95;
+        const fadeStart = worldHeight * 0.45;
+        const fadeEnd = worldHeight * 0.95;
         if (this.originY <= fadeStart) {
           this.altitudeFade = 1.0;
         } else if (this.originY >= fadeEnd) {
@@ -75,25 +83,28 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      update(time) {
-        // Dynamic sinusoidal twinkling
-        this.alpha = this.baseAlpha + Math.sin(time * this.twinkleSpeed + this.twinkleOffset) * 0.28;
-        if (this.alpha < 0.1) this.alpha = 0.1;
-        if (this.alpha > 1) this.alpha = 1;
-
-        // Gentle swaying on its own coordinate (hovering like real stars)
-        this.x = this.originX + Math.sin(time * this.swaySpeedX + this.phaseX) * this.swayRadiusX;
-        this.y = this.originY + Math.cos(time * this.swaySpeedY + this.phaseY) * this.swayRadiusY;
-      }
-
-      draw() {
-        const finalAlpha = this.alpha * this.altitudeFade;
-        if (finalAlpha > 0.02) {
-          ctx.beginPath();
-          ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 255, 255, ${finalAlpha})`;
-          ctx.fill();
+      updateAndDraw(time, scrollTop, maxScreenY) {
+        const screenY = this.originY - scrollTop;
+        if (screenY < -12 || screenY > maxScreenY || this.altitudeFade <= 0.02) {
+          return;
         }
+
+        // Dynamic sinusoidal twinkling
+        let alpha = this.baseAlpha + Math.sin(time * this.twinkleSpeed + this.twinkleOffset) * 0.28;
+        if (alpha < 0.1) alpha = 0.1;
+        else if (alpha > 1) alpha = 1;
+
+        const finalAlpha = alpha * this.altitudeFade;
+        if (finalAlpha <= 0.02) return;
+
+        // Gentle hovering sway
+        const x = this.originX + Math.sin(time * this.swaySpeedX + this.phaseX) * this.swayRadiusX;
+        const y = screenY + Math.cos(time * this.swaySpeedY + this.phaseY) * this.swayRadiusY;
+
+        ctx.globalAlpha = finalAlpha;
+        ctx.beginPath();
+        ctx.arc(x, y, this.radius, 0, TWO_PI);
+        ctx.fill();
       }
     }
 
@@ -101,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
       stars.push(new Star());
     }
 
-    // Occasional shooting star / meteor
+    // Occasional shooting star / meteor (drawn in world coordinates, translated to viewport)
     class ShootingStar {
       constructor() {
         this.active = false;
@@ -111,7 +122,7 @@ document.addEventListener('DOMContentLoaded', () => {
       reset() {
         this.active = false;
         this.x = Math.random() * (width * 0.75) + width * 0.1;
-        this.y = Math.random() * (height * 0.35);
+        this.y = Math.random() * (worldHeight * 0.35);
         this.length = Math.random() * 70 + 45;
         this.speed = Math.random() * 6 + 5.5;
         this.angle = Math.PI / 4 + (Math.random() - 0.5) * 0.25;
@@ -131,31 +142,35 @@ document.addEventListener('DOMContentLoaded', () => {
         this.x += this.dx * dtNorm;
         this.y += this.dy * dtNorm;
         this.alpha -= this.fade * dtNorm;
-        if (this.alpha <= 0 || this.y > height * 0.45 || this.x > width) {
+        if (this.alpha <= 0 || this.y > worldHeight * 0.45 || this.x > width) {
           this.active = false;
         }
       }
 
-      draw() {
+      draw(scrollTop) {
         if (!this.active || this.alpha <= 0) return;
+        const headY = this.y - scrollTop;
         const tailX = this.x - Math.cos(this.angle) * this.length;
-        const tailY = this.y - Math.sin(this.angle) * this.length;
+        const tailY = headY - Math.sin(this.angle) * this.length;
 
-        const grad = ctx.createLinearGradient(tailX, tailY, this.x, this.y);
+        if (headY < -100 || tailY > viewHeight + 100) return;
+
+        ctx.globalAlpha = 1;
+        const grad = ctx.createLinearGradient(tailX, tailY, this.x, headY);
         grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
         grad.addColorStop(0.7, `rgba(186, 230, 253, ${this.alpha * 0.6})`);
         grad.addColorStop(1, `rgba(255, 255, 255, ${this.alpha})`);
 
         ctx.beginPath();
         ctx.moveTo(tailX, tailY);
-        ctx.lineTo(this.x, this.y);
+        ctx.lineTo(this.x, headY);
         ctx.strokeStyle = grad;
         ctx.lineWidth = 1.4;
         ctx.stroke();
 
+        ctx.globalAlpha = this.alpha;
         ctx.beginPath();
-        ctx.arc(this.x, this.y, 1.8, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+        ctx.arc(this.x, headY, 1.8, 0, TWO_PI);
         ctx.fill();
       }
     }
@@ -163,81 +178,99 @@ document.addEventListener('DOMContentLoaded', () => {
     const shootingStar = new ShootingStar();
     let meteorTimer = 0;
 
-    // Fast scroll detection: pause canvas rendering during active touch scroll
-    let isFastScrolling = false;
-    let scrollStopTimer = null;
-
-    window.addEventListener('scroll', () => {
-      isFastScrolling = true;
-      clearTimeout(scrollStopTimer);
-      scrollStopTimer = setTimeout(() => {
-        isFastScrolling = false;
-      }, 100);
-    }, { passive: true });
-
     // High Refresh Rate (60Hz & 120Hz ProMotion) decoupled animation loop
     let lastTimestamp = performance.now();
     let simTime = 0;
-    let isVisible = true;
+    let isStarsVisible = true;
+    let rafId = null;
 
     function renderStarfield(now) {
+      rafId = null;
+      if (!isStarsVisible) return;
       if (!now) now = performance.now();
 
-      // When fast-scrolling on mobile, yield 100% GPU to native scroll compositor
-      if (isMobile && isFastScrolling) {
-        lastTimestamp = now;
-        requestAnimationFrame(renderStarfield);
-        return;
+      // Delta time normalized to standard 60fps base (16.667ms per frame)
+      const dtMs = Math.min(now - lastTimestamp, 50);
+      lastTimestamp = now;
+      const dtNorm = dtMs / 16.6667;
+      simTime += dtNorm;
+
+      ctx.clearRect(0, 0, width, viewHeight);
+      ctx.fillStyle = '#ffffff';
+
+      const maxScreenY = viewHeight + 12;
+      for (let i = 0; i < stars.length; i++) {
+        stars[i].updateAndDraw(simTime, currentScrollY, maxScreenY);
       }
 
-      if (isVisible) {
-        // Delta time normalized to standard 60fps base (16.667ms per frame)
-        // On 120Hz displays, dtNorm is ~0.5; on 60Hz displays, dtNorm is ~1.0
-        const dtMs = Math.min(now - lastTimestamp, 100);
-        lastTimestamp = now;
-        const dtNorm = dtMs / 16.6667;
-        simTime += dtNorm;
-
-        ctx.clearRect(0, 0, width, height);
-
-        // Update and draw drifting stars with sub-frame interpolation
-        for (let i = 0; i < stars.length; i++) {
-          stars[i].update(simTime);
-          stars[i].draw();
-        }
-
-        // Shooting star delta-time scaling
-        if (shootingStar.active) {
-          shootingStar.update(dtNorm);
-          shootingStar.draw();
-        } else {
-          meteorTimer += dtNorm;
-          if (meteorTimer > 380 && Math.random() < 0.03 * dtNorm) {
-            shootingStar.spawn();
-            meteorTimer = 0;
-          }
-        }
+      if (shootingStar.active) {
+        shootingStar.update(dtNorm);
+        shootingStar.draw(currentScrollY);
       } else {
-        lastTimestamp = now;
+        meteorTimer += dtNorm;
+        if (meteorTimer > 380 && Math.random() < 0.03 * dtNorm) {
+          shootingStar.spawn();
+          meteorTimer = 0;
+        }
       }
-      requestAnimationFrame(renderStarfield);
+
+      ctx.globalAlpha = 1;
+      rafId = requestAnimationFrame(renderStarfield);
     }
-    requestAnimationFrame(renderStarfield);
 
-    // Smart pause only when scrolled deep into Earth section (saves battery)
-    window.addEventListener('scroll', () => {
-      const shouldBeVisible = window.scrollY < window.innerHeight * 2.5;
-      if (shouldBeVisible !== isVisible) {
-        isVisible = shouldBeVisible;
+    function startStarfield() {
+      if (!rafId && isStarsVisible) {
+        lastTimestamp = performance.now();
+        rafId = requestAnimationFrame(renderStarfield);
       }
-    }, { passive: true });
+    }
 
-    // Dynamic resize handler
+    function stopStarfield() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    // Pause rAF loop completely when user scrolls past Stratosphere into Sky/Earth
+    if ('IntersectionObserver' in window && starsLayer) {
+      const starsObserver = new IntersectionObserver((entries) => {
+        isStarsVisible = entries[0].isIntersecting;
+        if (isStarsVisible) {
+          startStarfield();
+        } else {
+          stopStarfield();
+        }
+      }, { rootMargin: '150px 0px' });
+      starsObserver.observe(starsLayer);
+    } else {
+      startStarfield();
+    }
+
+    // Dynamic resize handler (with star coordinate scaling)
     function handleResize() {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = getCombinedUpperAtmosphereHeight();
-      canvas.style.height = height + 'px';
-      stars.forEach(s => s.calcAltitudeFade());
+      const newWidth = window.innerWidth;
+      const newViewH = window.innerHeight;
+      const newWorldH = getCombinedUpperAtmosphereHeight();
+
+      if (newWidth !== width || newViewH !== viewHeight || newWorldH !== worldHeight) {
+        const scaleX = width > 0 ? newWidth / width : 1;
+        const scaleY = worldHeight > 0 ? newWorldH / worldHeight : 1;
+
+        viewportW = width = canvas.width = newWidth;
+        viewportH = viewHeight = canvas.height = newViewH;
+        worldHeight = newWorldH;
+
+        if (starsLayer) {
+          starsLayer.style.height = worldHeight + 'px';
+        }
+
+        for (let i = 0; i < stars.length; i++) {
+          stars[i].originX *= scaleX;
+          stars[i].originY *= scaleY;
+          stars[i].calcAltitudeFade();
+        }
+      }
     }
 
     let resizeTimer;
@@ -245,40 +278,66 @@ document.addEventListener('DOMContentLoaded', () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(handleResize, 200);
     }, { passive: true });
-    
-    // Also re-measure after assets finish loading
+
     window.addEventListener('load', handleResize, { passive: true });
   }
 
   // =========================================================================
-  // 2. DYNAMIC ALTITUDE THEME DETECTOR (Throttled BoundingRect Scroll Spy)
+  // 2. OFFSCREEN ANIMATION PAUSER & ZERO-REFLOW ALTITUDE THEME DETECTOR
   // =========================================================================
   const header = document.getElementById('main-nav');
   const sections = [
-    { id: 'space', element: document.getElementById('space'), theme: 'theme-space' },
-    { id: 'skit', element: document.getElementById('skit'), theme: 'theme-skit' },
-    { id: 'sky', element: document.getElementById('sky'), theme: 'theme-sky' },
-    { id: 'earth', element: document.getElementById('earth'), theme: 'theme-earth' }
+    { id: 'space', element: document.getElementById('space'), theme: 'theme-space', top: 0, bottom: 0 },
+    { id: 'skit', element: document.getElementById('skit'), theme: 'theme-skit', top: 0, bottom: 0 },
+    { id: 'sky', element: document.getElementById('sky'), theme: 'theme-sky', top: 0, bottom: 0 },
+    { id: 'earth', element: document.getElementById('earth'), theme: 'theme-earth', top: 0, bottom: 0 }
   ];
   const navPills = document.querySelectorAll('.alt-link');
+
+  // Cache section offsets so scrolling never triggers getBoundingClientRect() layout reads
+  function cacheSectionBounds() {
+    for (let i = 0; i < sections.length; i++) {
+      const el = sections[i].element;
+      if (el) {
+        sections[i].top = el.offsetTop;
+        sections[i].bottom = el.offsetTop + el.offsetHeight;
+      }
+    }
+  }
+  cacheSectionBounds();
+  window.addEventListener('resize', cacheSectionBounds, { passive: true });
+  window.addEventListener('load', cacheSectionBounds, { passive: true });
+
+  // Pause CSS animations on sections far outside the viewport
+  if ('IntersectionObserver' in window) {
+    const sectionAnimObserver = new IntersectionObserver((entries) => {
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        entry.target.classList.toggle('section-offscreen', !entry.isIntersecting);
+      }
+    }, { rootMargin: '250px 0px' });
+
+    for (let i = 0; i < sections.length; i++) {
+      if (sections[i].element) {
+        sectionAnimObserver.observe(sections[i].element);
+      }
+    }
+  }
 
   let activeTheme = '';
   let activeSectionId = '';
 
   function updateAltitudeTheme() {
-    const triggerY = window.innerHeight * 0.45;
+    const triggerY = currentScrollY + viewportH * 0.45;
     let targetTheme = 'theme-space';
     let targetSectionId = 'space';
 
     for (let i = 0; i < sections.length; i++) {
-      const el = sections[i].element;
-      if (el) {
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= triggerY && rect.bottom > triggerY) {
-          targetTheme = sections[i].theme;
-          targetSectionId = sections[i].id;
-          break;
-        }
+      const s = sections[i];
+      if (s.element && triggerY >= s.top && triggerY < s.bottom) {
+        targetTheme = s.theme;
+        targetSectionId = s.id;
+        break;
       }
     }
 
@@ -303,14 +362,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   let scrollTicking = false;
-  let lastSpyCheck = 0;
   window.addEventListener('scroll', () => {
-    const now = performance.now();
-    if (!scrollTicking && (now - lastSpyCheck > 75)) {
+    currentScrollY = window.scrollY || window.pageYOffset || 0;
+    if (!scrollTicking) {
       scrollTicking = true;
       window.requestAnimationFrame(() => {
         updateAltitudeTheme();
-        lastSpyCheck = performance.now();
         scrollTicking = false;
       });
     }
@@ -386,35 +443,41 @@ document.addEventListener('DOMContentLoaded', () => {
   // LIVE GITHUB CONTRIBUTIONS ENGINE & HEATMAP RE-RENDERER
   // Fetches fresh commits, updates counter & re-renders SVG cells in real-time
   // =========================================================================
+  const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
   function bindGitTooltips() {
     const tooltip = document.getElementById('git-tooltip');
-    const cells = document.querySelectorAll('#git-heatmap-cells rect');
+    const cellsGroup = document.getElementById('git-heatmap-cells');
 
-    if (tooltip && cells.length > 0) {
-      cells.forEach(cell => {
-        cell.addEventListener('mouseenter', (e) => {
-          const count = cell.getAttribute('data-count') || '0';
-          const dateStr = cell.getAttribute('data-date') || '';
-          let formattedDate = dateStr;
-          if (dateStr) {
-            const parts = dateStr.split('-');
-            if (parts.length === 3) {
-              const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-              const m = parseInt(parts[1], 10) - 1;
-              formattedDate = months[m] + ' ' + parseInt(parts[2], 10) + ', ' + parts[0];
-            }
+    if (tooltip && cellsGroup && !cellsGroup.dataset.delegated) {
+      cellsGroup.dataset.delegated = '1';
+
+      cellsGroup.addEventListener('mouseover', (e) => {
+        const cell = e.target && e.target.tagName === 'rect' ? e.target : null;
+        if (!cell) return;
+
+        const count = cell.getAttribute('data-count') || '0';
+        const dateStr = cell.getAttribute('data-date') || '';
+        let formattedDate = dateStr;
+        if (dateStr) {
+          const parts = dateStr.split('-');
+          if (parts.length === 3) {
+            const m = parseInt(parts[1], 10) - 1;
+            formattedDate = (MONTHS_SHORT[m] || '') + ' ' + parseInt(parts[2], 10) + ', ' + parts[0];
           }
-          tooltip.textContent = (count === '0' ? 'No' : count) + ' contributions on ' + formattedDate;
-          
-          const rect = cell.getBoundingClientRect();
-          tooltip.style.left = (rect.left + rect.width / 2) + 'px';
-          tooltip.style.top = (rect.top - 6) + 'px';
-          tooltip.style.opacity = '1';
-        });
+        }
+        tooltip.textContent = (count === '0' ? 'No' : count) + ' contributions on ' + formattedDate;
 
-        cell.addEventListener('mouseleave', () => {
-          tooltip.style.opacity = '0';
-        });
+        const rect = cell.getBoundingClientRect();
+        const halfW = tooltip.offsetWidth * 0.5;
+        const clampedX = Math.max(halfW + 10, Math.min(viewportW - halfW - 10, rect.left + rect.width * 0.5));
+        tooltip.style.left = clampedX + 'px';
+        tooltip.style.top = (rect.top - 8) + 'px';
+        tooltip.style.opacity = '1';
+      });
+
+      cellsGroup.addEventListener('mouseleave', () => {
+        tooltip.style.opacity = '0';
       });
     }
   }

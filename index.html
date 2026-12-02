@@ -24,7 +24,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=59.0" />
+  <link rel="stylesheet" href="styles.css?v=60.0" />
 </head>
 <body class="selection:bg-blue-500 selection:text-white">
   <!-- =========================================================================
@@ -79,8 +79,10 @@
        ========================================================================= -->
   <div id="atmosphere-gradient-track" class="relative z-10 w-full">
 
-    <!-- Starfield Canvas (Space & Stratosphere Region, smoothly fading till Flight Altitude) -->
-    <canvas id="stars-canvas" class="absolute top-0 left-0 w-full pointer-events-none z-0"></canvas>
+    <!-- Starfield Canvas (Sticky 100vh Viewport Buffer over Space & Stratosphere) -->
+    <div id="stars-layer" class="absolute top-0 left-0 w-full pointer-events-none z-0" style="height: 270vh;">
+      <canvas id="stars-canvas" class="sticky top-0 left-0 w-full h-screen block pointer-events-none"></canvas>
+    </div>
 
     
 
@@ -461,9 +463,9 @@
           </div>
 
           <!-- Apple Liquid Glass Git Console (Live GitHub Activity) -->
-          <div class="git-console-card rounded-2xl bg-slate-950/85 backdrop-blur-2xl border border-white/15 p-4 sm:p-5 text-white shadow-2xl shadow-sky-950/20 relative overflow-hidden">
-            <!-- Ambient Specular Glass Glow -->
-            <div class="absolute -top-10 -right-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+          <div class="git-console-card rounded-2xl bg-slate-950/85 border border-white/15 p-4 sm:p-5 text-white shadow-2xl shadow-sky-950/20 relative overflow-hidden">
+            <!-- Ambient Specular Glass Glow (Zero-Blur Radial Gradient) -->
+            <div class="absolute -top-12 -right-12 w-44 h-44 rounded-full pointer-events-none" style="background: radial-gradient(circle, rgba(6, 182, 212, 0.16) 0%, transparent 70%);"></div>
 
             <!-- Header Row -->
             <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10 relative z-10">
@@ -493,9 +495,7 @@
 
             <!-- Heatmap Horizontal Scroll Container -->
             <div class="relative mt-3 git-scroll-wrapper">
-                          <!-- Apple Liquid Glass Floating Tooltip -->
-            <div id="git-tooltip" class="pointer-events-none opacity-0 transition-opacity duration-150 fixed z-[999] px-2.5 py-1 rounded-lg bg-slate-900/95 backdrop-blur-md border border-cyan-400/30 text-white text-[10px] font-mono shadow-xl shadow-cyan-950/60 whitespace-nowrap -translate-x-1/2 -translate-y-full"></div>
-            <div id="github-graph-container" class="overflow-x-auto pb-2 scrollbar-none select-none">
+              <div id="github-graph-container" class="overflow-x-auto pb-2 scrollbar-none select-none">
                 <svg viewBox="0 0 725 113" width="725" height="113" class="git-heatmap-svg overflow-visible block" xmlns="http://www.w3.org/2000/svg"><text x="28" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Nov</text><text x="67" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Dec</text><text x="119" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Jan</text><text x="171" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Feb</text><text x="223" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Mar</text><text x="288" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Apr</text><text x="340" y="11" fill="#94a3b8" font-size="9" font-family="monospace">May</text><text x="405" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Jun</text><text x="457" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Jul</text><text x="509" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Aug</text><text x="574" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Sep</text><text x="626" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Oct</text><text x="678" y="11" fill="#94a3b8" font-size="9" font-family="monospace">Nov</text>
       <text x="3" y="39" fill="#64748b" font-size="8" font-family="monospace">Mon</text>
       <text x="3" y="65" fill="#64748b" font-size="8" font-family="monospace">Wed</text>
@@ -555,9 +555,9 @@
       <!-- Minimalist 2D Architectural City Skyline Layer (Clean Vector Landmarks, Zero Cars) -->
       <div class="city-skyline-layer">
         <!-- Desktop & Tablet Skyline (>= 640px) -->
-        <img src="city-skyline-2d.svg?v=59.0" alt="2D Modern Architectural Glass Skyline" class="city-skyline-img hidden sm:block" />
+        <img src="city-skyline-2d.svg?v=60.0" alt="2D Modern Architectural Glass Skyline" class="city-skyline-img hidden sm:block" />
         <!-- Mobile Skyline (< 640px) -->
-        <img src="city-skyline-mobile.svg?v=59.0" alt="2D Modern Architectural Glass Skyline" class="city-skyline-img block sm:hidden" />
+        <img src="city-skyline-mobile.svg?v=60.0" alt="2D Modern Architectural Glass Skyline" class="city-skyline-img block sm:hidden" />
       </div>
 
       <!-- Earth Container -->
@@ -598,7 +598,7 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               
               <!-- 1. Email / Gmail Card (Official App Icon) -->
-              <div class="liquid-glass-connect-card p-4 rounded-2xl bg-white/75 backdrop-blur-xl border border-white/60 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
+              <div class="liquid-glass-connect-card p-4 rounded-2xl bg-white/75 border border-white/60 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
                 <div class="space-y-2">
                   <div class="flex items-center justify-between">
                     <!-- Real Official Gmail App Icon -->
@@ -632,7 +632,7 @@
               </div>
 
               <!-- 2. LinkedIn Card (Official App Icon) -->
-              <div class="liquid-glass-connect-card p-4 rounded-2xl bg-white/75 backdrop-blur-xl border border-white/60 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
+              <div class="liquid-glass-connect-card p-4 rounded-2xl bg-white/75 border border-white/60 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
                 <div class="space-y-2">
                   <div class="flex items-center justify-between">
                     <!-- Real Official LinkedIn App Icon -->
@@ -658,7 +658,7 @@
               </div>
 
               <!-- 3. Instagram Card (Official App Icon) -->
-              <div class="liquid-glass-connect-card p-4 rounded-2xl bg-white/75 backdrop-blur-xl border border-white/60 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
+              <div class="liquid-glass-connect-card p-4 rounded-2xl bg-white/75 border border-white/60 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
                 <div class="space-y-2">
                   <div class="flex items-center justify-between">
                     <!-- Real Official Instagram App Icon (Full Gradient Squircle) -->
@@ -732,12 +732,15 @@
 
   </div>
 
-  <script src="script.js?v=59.0"></script>
+  <script src="script.js?v=60.0"></script>
   <script>
     lucide.createIcons();
   </script>
+  <!-- Apple Liquid Glass GitHub Heatmap Floating Tooltip (Viewport-level, Zero Clip) -->
+  <div id="git-tooltip" class="pointer-events-none opacity-0 transition-opacity duration-150 fixed z-[9999] px-2.5 py-1 rounded-lg bg-slate-900/95 border border-cyan-400/30 text-white text-[10px] font-mono shadow-xl shadow-cyan-950/60 whitespace-nowrap -translate-x-1/2 -translate-y-full"></div>
+
   <!-- Apple Liquid Glass Copy Toast -->
-  <div id="copy-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none opacity-0 translate-y-4 transition-all duration-300 px-4 py-2 rounded-full bg-slate-900/95 backdrop-blur-xl text-white border border-white/20 shadow-2xl flex items-center gap-2 text-xs font-mono shadow-slate-950/60">
+  <div id="copy-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none opacity-0 translate-y-4 transition-all duration-300 px-4 py-2 rounded-full bg-slate-900/95 text-white border border-white/20 shadow-2xl flex items-center gap-2 text-xs font-mono shadow-slate-950/60">
     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
     <span>Email copied to clipboard: 1himanshujangid@gmail.com</span>
   </div>
@@ -745,7 +748,7 @@
   <!-- =========================================================================
        APPLE LIQUID GLASS DIRECT TRANSMISSION MODAL (Approach 2)
        ========================================================================= -->
-  <div id="contact-modal" class="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-xl flex items-center justify-center p-4 transition-all duration-300 opacity-0 pointer-events-none" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div id="contact-modal" class="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-xl flex items-center justify-center p-4 transition-all duration-300 opacity-0 invisible pointer-events-none" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     
     <!-- Modal Card (Apple Liquid Glass) -->
     <div id="contact-modal-card" class="bg-white/95 sm:bg-white/92 backdrop-blur-2xl border border-white/80 shadow-2xl rounded-3xl max-w-lg w-full p-6 sm:p-8 text-slate-900 relative transition-all duration-300 scale-95 max-h-[92vh] overflow-y-auto">
